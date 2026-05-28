@@ -1,6 +1,6 @@
 # ExplainAI
 
-A local-first ML diagnostic dashboard that trains classifiers, explains predictions with SHAP driver scores, and uses a local LLM to diagnose misclassifications and suggest hyperparameter improvements — all without sending data to any external service.
+A local-first ML diagnostic dashboard that trains classifiers, explains predictions with SHAP driver scores, and uses a local LLM to diagnose misclassifications and suggest hyperparameter improvements - all without sending data to any external service.
 
 ---
 
@@ -17,7 +17,7 @@ A local-first ML diagnostic dashboard that trains classifiers, explains predicti
 
 ## How the pipeline works
 
-One button — **Run Full Pipeline** — runs all four stages in sequence. Progress is reported at each stage. Results are cached across tab switches; nothing reruns unless you change hyperparameters or upload new data.
+One button - **Run Full Pipeline** - runs all four stages in sequence. Progress is reported at each stage. Results are cached across tab switches; nothing reruns unless you change hyperparameters or upload new data.
 
 If records remain misclassified after retraining with the suggested parameters, a residual outlier analysis is generated automatically.
 
@@ -54,7 +54,7 @@ Open [http://localhost:8501](http://localhost:8501).
 ## Data format
 
 - CSV (`.csv`) or Excel (`.xlsx`, `.xls`)
-- One column as the classification target — binary or multiclass; string labels are encoded automatically
+- One column as the classification target - binary or multiclass; string labels are encoded automatically
 - Identifier columns (UUIDs, case IDs) are excluded automatically; overridable via the Index Columns selector on the Data tab
 
 ---
@@ -79,4 +79,4 @@ ExplainAI/
 
 ## License
 
-MIT — Built by Abu Shad Ahammed
+MIT - Built by Abu Shad Ahammed
