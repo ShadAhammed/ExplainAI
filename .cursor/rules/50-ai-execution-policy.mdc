@@ -1,0 +1,23 @@
+---
+description: AI output integrity and change classification policy.
+alwaysApply: true
+---
+
+# AI Execution Policy
+
+## Change classification
+| Class | Examples | AI behaviour |
+|---|---|---|
+| **Lightweight** | Prompt wording, colour tweaks, caption text | Implement directly |
+| **Standard** | New tab, new chart type, model addition | Implement with lint check |
+| **Critical** | Data pipeline change, session state schema, LLM model swap | Plan → confirm risks → implement |
+
+## LLM model changes
+- Default model: `qwen3` via Ollama.
+- Model name must be the single constant `LLMDiagnoser.MODEL_NAME`; no other location.
+- Any model change is a **Critical** change requiring explicit user approval.
+
+## SHAP computation
+- Must complete synchronously within the Streamlit request; no hidden background threads.
+- Progress must be reported via the `on_progress` callback after each record.
+- If computation exceeds 120 s, surface a timeout warning and return partial results.
