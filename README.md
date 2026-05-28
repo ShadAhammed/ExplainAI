@@ -1,6 +1,6 @@
 # ExplainAI
 
-**A self-hosted diagnostic suite that tells you not just what your model predicted — but exactly why it was wrong, and what to do about it.**
+**A self-hosted diagnostic suite that tells you not just what your model predicted - but exactly why it was wrong, and what to do about it.**
 
 Most ML tools stop at accuracy metrics. ExplainAI goes further: it traces each misclassification back to the specific features that caused it, presents the findings in plain language, and proposes concrete parameter adjustments to fix the underlying problem — all without sending your data to a third party.
 
