@@ -40,6 +40,7 @@ class XAIAnalyzer:
     MAX_TREE_TEST_ROWS: int = 500
     OCCLUSION_TOP_FEATURES: int = 25
     BACKGROUND_ROWS: int = 25
+    SHAP_TIMEOUT_SEC: float = 120.0
 
     def __init__(self, algorithm: str) -> None:
         self._algorithm = algorithm
@@ -63,7 +64,7 @@ class XAIAnalyzer:
         )
 
     def build_global_importance(self, model: Any, feature_names: list[str]) -> pd.DataFrame:
-        """Instant global ranking — no SHAP call required."""
+        """Instant global ranking - no SHAP call required."""
         scores = self._model_driver_scores(model, len(feature_names))
         return (
             pd.DataFrame({"feature": feature_names, "mean_abs_shap": scores})
@@ -77,6 +78,7 @@ class XAIAnalyzer:
             return []
         feature_cols = list(X_test.columns)
         indices: list[int] = []
+        # wrong_df is capped at MAX_WRONG_ROWS_LOCAL (< 200); iterrows is acceptable here.
         for _, row in wrong_df.iterrows():
             feats = row.drop(labels=["y_true", "y_pred"], errors="ignore")
             values = feats[feature_cols].values.astype(float)
@@ -154,6 +156,7 @@ class XAIAnalyzer:
                 else:
                     expected = float(ev)
             except Exception:
+                # TreeExplainer expected_value is optional; default to 0.0 on failure.
                 expected = 0.0
 
         return XAIResult(
@@ -179,7 +182,7 @@ class XAIAnalyzer:
         wrong_df: pd.DataFrame,
         on_progress: ProgressCallback | None = None,
     ) -> XAIResult:
-        """Fast synchronous explain — wrong rows only, no blocking."""
+        """Fast synchronous explain - wrong rows only, no blocking."""
         started    = time.perf_counter()
         log: list[str] = []
         indices    = self.wrong_row_indices(wrong_df, X_test)
@@ -196,13 +199,25 @@ class XAIAnalyzer:
         if not indices:
             report(0.95, "No misclassifications - global drivers only.")
         else:
+            timed_out = False
             for i, idx in enumerate(indices):
+                elapsed = time.perf_counter() - started
+                if elapsed > self.SHAP_TIMEOUT_SEC:
+                    timed_out = True
+                    report(
+                        0.95,
+                        f"Timeout after {elapsed:.0f}s - returning partial results "
+                        f"({i}/{len(indices)} rows explained).",
+                    )
+                    break
                 frac = 0.10 + 0.85 * ((i + 1) / len(indices))
                 report(frac, f"Analysing record {i + 1} of {len(indices)} …")
                 row_shap[idx] = self.explain_row(
                     model, X_test, idx, feature_names, global_imp,
                     X_background=X_train,
                 )
+            if timed_out:
+                indices = sorted(row_shap.keys())
 
         return self.finalize_result(
             model,
@@ -240,6 +255,7 @@ class XAIAnalyzer:
                 max_display=20,
             )
         except Exception:
+            # SHAP beeswarm can fail on small samples; fall back to bar chart.
             plt.close(fig)
             return self.summary_plot(xai)
         fig = plt.gcf()

@@ -1,4 +1,4 @@
-"""Auto-XAI Diagnostic & Tuning Dashboard — core package."""
+"""Auto-XAI Diagnostic & Tuning Dashboard - core package."""
 
 from auto_xai.data_loader import DataLoader
 from auto_xai.llm_diagnoser import LLMDiagnoser

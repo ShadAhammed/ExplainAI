@@ -13,7 +13,7 @@ alwaysApply: true
 | **Critical** | Data pipeline change, session state schema, LLM model swap | Plan → confirm risks → implement |
 
 ## LLM model changes
-- Default model: `qwen3` via Ollama.
+- Default model: `qwen3.5` via Ollama.
 - Model name must be the single constant `LLMDiagnoser.MODEL_NAME`; no other location.
 - Any model change is a **Critical** change requiring explicit user approval.
 

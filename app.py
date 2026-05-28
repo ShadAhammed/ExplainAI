@@ -197,9 +197,13 @@ def _run_shap(progress_slot: Any | None = None) -> None:
         )
         st.session_state[SessionKeys.SHAP_LOG] = xai.log
         bar.progress(1.0, text="Complete")
-    except Exception as exc:
-        st.session_state[SessionKeys.SHAP_STATUS] = f"Error: {exc}"
-        st.error(f"SHAP failed: {exc}")
+    except Exception:
+        st.session_state[SessionKeys.SHAP_STATUS] = "SHAP analysis failed."
+        st.session_state[SessionKeys.SHAP_LOG] = [
+            *st.session_state.get(SessionKeys.SHAP_LOG, []),
+            "SHAP analysis failed.",
+        ]
+        st.error("SHAP analysis failed. Review the computation log or retry with fewer misclassified rows.")
     finally:
         st.session_state[SessionKeys.SHAP_RUNNING] = False
         clear_shap_job()
@@ -246,6 +250,73 @@ def _run_llm(progress_bar: Any) -> None:
     st.session_state[SessionKeys.LLM_SUGGESTED_PARAMS] = suggested
     st.session_state[SessionKeys.LLM_DIAGNOSED]        = True
     progress_bar.progress(1.0, text="Report ready")
+
+
+def _execute_retrain_with_suggestions(suggested_params: dict[str, Any]) -> None:
+    """Apply LLM-suggested hyperparameters, retrain, and run residual analysis if needed."""
+    trainer = ModelTrainer(
+        _sk(SessionKeys.ALGORITHM),
+        hyperparameters=_sk(SessionKeys.MODEL_PARAMS),
+    )
+    if suggested_params:
+        trainer.update_hyperparameters(suggested_params)
+
+    bar = st.progress(0.0, text="Retraining ...")
+    with st.spinner("Retraining …"):
+        model, new_result = trainer.train_and_evaluate(
+            _sk(SessionKeys.X_TRAIN), _sk(SessionKeys.Y_TRAIN),
+            _sk(SessionKeys.X_TEST),  _sk(SessionKeys.Y_TEST),
+        )
+    bar.progress(0.5, text="Evaluating ...")
+
+    baseline   = _sk(SessionKeys.BASELINE_ACCURACY) or _sk(SessionKeys.TRAINING_RESULT).accuracy
+    comparison = ModelTrainer.compare_accuracy(baseline, new_result.accuracy)
+
+    st.session_state.update({
+        SessionKeys.MODEL:           model,
+        SessionKeys.TRAINING_RESULT: new_result,
+        SessionKeys.MODEL_PARAMS:    trainer.hyperparameters,
+        SessionKeys.RETRAIN_RESULT:  new_result,
+        SessionKeys.SHAP_COMPUTED:   False,
+        SessionKeys.XAI_RESULT:      None,
+    })
+    bar.progress(1.0, text="Done")
+
+    st.markdown("#### Retrain Performance Comparison")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Baseline accuracy", f"{baseline:.4f}")
+    c2.metric("Updated accuracy",  f"{new_result.accuracy:.4f}",
+              delta=f"{new_result.accuracy - baseline:+.4f}")
+    c3.metric("Outcome", comparison)
+
+    if len(new_result.wrong_predictions) > 0:
+        st.warning(
+            f"{len(new_result.wrong_predictions)} record(s) still misclassified - "
+            "running outlier analysis …", icon="🔍",
+        )
+        try:
+            az2     = XAIAnalyzer(_sk(SessionKeys.ALGORITHM))
+            xai_new = az2.explain(
+                model,
+                _sk(SessionKeys.X_TRAIN),
+                _sk(SessionKeys.X_TEST),
+                _sk(SessionKeys.FEATURE_NAMES),
+                new_result.wrong_predictions,
+            )
+            stubborn  = az2.instance_shap_table(xai_new, new_result.wrong_predictions)
+            diagnoser = LLMDiagnoser()
+            with st.spinner("Generating outlier analysis …"):
+                narrative = diagnoser.analyze_outliers(
+                    stubborn, _sk(SessionKeys.ALGORITHM)
+                )
+            st.session_state[SessionKeys.OUTLIER_ANALYSIS] = narrative
+        except ConnectionError as exc:
+            st.error(str(exc))
+        except Exception:
+            st.error("Post-retrain outlier analysis failed. The retrained model is still available.")
+    else:
+        st.success("Retrained model achieves perfect classification on the test set.", icon="✅")
+        st.session_state[SessionKeys.OUTLIER_ANALYSIS] = ""
 
 
 def _do_auto_split(
@@ -795,70 +866,16 @@ with tab_llm:
 
             suggested_params = _sk(SessionKeys.LLM_SUGGESTED_PARAMS) or {}
 
-            if st.button("Apply Recommendations & Retrain", type="primary"):
-                trainer = ModelTrainer(
-                    _sk(SessionKeys.ALGORITHM),
-                    hyperparameters=_sk(SessionKeys.MODEL_PARAMS),
-                )
-                if suggested_params:
-                    trainer.update_hyperparameters(suggested_params)
-
-                bar = st.progress(0.0, text="Retraining ...")
-                with st.spinner("Retraining …"):
-                    model, new_result = trainer.train_and_evaluate(
-                        _sk(SessionKeys.X_TRAIN), _sk(SessionKeys.Y_TRAIN),
-                        _sk(SessionKeys.X_TEST),  _sk(SessionKeys.Y_TEST),
-                    )
-                bar.progress(0.5, text="Evaluating ...")
-
-                baseline   = _sk(SessionKeys.BASELINE_ACCURACY) or _sk(SessionKeys.TRAINING_RESULT).accuracy
-                comparison = ModelTrainer.compare_accuracy(baseline, new_result.accuracy)
-
-                st.session_state.update({
-                    SessionKeys.MODEL:           model,
-                    SessionKeys.TRAINING_RESULT: new_result,
-                    SessionKeys.MODEL_PARAMS:    trainer.hyperparameters,
-                    SessionKeys.RETRAIN_RESULT:  new_result,
-                    SessionKeys.SHAP_COMPUTED:   False,
-                    SessionKeys.XAI_RESULT:      None,
-                })
-                bar.progress(1.0, text="Done")
-
-                st.markdown("#### Retrain Performance Comparison")
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Baseline accuracy", f"{baseline:.4f}")
-                c2.metric("Updated accuracy",  f"{new_result.accuracy:.4f}",
-                          delta=f"{new_result.accuracy - baseline:+.4f}")
-                c3.metric("Outcome", comparison)
-
-                if len(new_result.wrong_predictions) > 0:
-                    st.warning(
-                        f"{len(new_result.wrong_predictions)} record(s) still misclassified - "
-                        "running outlier analysis …", icon="🔍",
-                    )
-                    try:
-                        az2     = XAIAnalyzer(_sk(SessionKeys.ALGORITHM))
-                        xai_new = az2.explain(
-                            model,
-                            _sk(SessionKeys.X_TRAIN),
-                            _sk(SessionKeys.X_TEST),
-                            _sk(SessionKeys.FEATURE_NAMES),
-                            new_result.wrong_predictions,
-                        )
-                        stubborn  = az2.instance_shap_table(xai_new, new_result.wrong_predictions)
-                        diagnoser = LLMDiagnoser()
-                        with st.spinner("Generating outlier analysis …"):
-                            narrative = diagnoser.analyze_outliers(
-                                stubborn, _sk(SessionKeys.ALGORITHM)
-                            )
-                        st.session_state[SessionKeys.OUTLIER_ANALYSIS] = narrative
-                    except ConnectionError as exc:
-                        st.error(f"Outlier analysis failed: {exc}")
-                    except Exception as exc:
-                        st.error(f"Post-retrain analysis failed: {exc}")
-                else:
-                    st.success("Retrained model achieves perfect classification on the test set.", icon="✅")
-                    st.session_state[SessionKeys.OUTLIER_ANALYSIS] = ""
+            st.checkbox(
+                "Confirm: apply suggested hyperparameters and replace the current model",
+                key="confirm_retrain",
+            )
+            if st.button(
+                "Apply Recommendations & Retrain",
+                type="primary",
+                disabled=not st.session_state.get("confirm_retrain", False),
+            ):
+                _execute_retrain_with_suggestions(suggested_params)
 
         if _sk(SessionKeys.OUTLIER_ANALYSIS):
             _render_llm_report(

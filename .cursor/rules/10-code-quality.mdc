@@ -8,8 +8,10 @@ alwaysApply: true
 - Follow SOLID principles. Each class has one clear responsibility.
 - Type-hint every function signature. Use `from __future__ import annotations` in every module.
 - Docstrings on every public class and method (one-liner minimum; multi-line for complex logic).
-- No magic numbers — define named constants at module level.
+- No magic numbers - define named constants at module level.
 - Functions longer than 40 lines must be decomposed.
-- No duplicate logic — extract shared helpers.
+- No duplicate logic - extract shared helpers.
+- Never use the em dash character (`—`). Always use a hyphen (`-`) instead, in code comments,
+  docstrings, README files, UI labels, commit messages, and all other project text.
 - `st.session_state` keys must come from the `SessionKeys` enum, never raw strings.
 - All user-visible labels, tab names, and button text live in `app.py`; no UI strings in library modules.

@@ -1,5 +1,5 @@
 ---
-description: Security and input-validation rules — always applied.
+description: Security and input-validation rules - always applied.
 alwaysApply: true
 ---
 
@@ -9,4 +9,4 @@ alwaysApply: true
 - Validate all external inputs (uploaded files, user text) before processing. Reject unexpected types early.
 - Wrap all Ollama / LLM calls in `try/except` and surface a human-readable error; never let raw stack traces reach the UI.
 - Do not log or display raw user data (PII) in error messages.
-- Destructive operations (model reset, data clear) must require explicit user confirmation in the UI.
+- Destructive operations (model reset, data clear, retrain with new hyperparameters) must require explicit user confirmation in the UI.

@@ -8,7 +8,7 @@ globs: ["auto_xai/**/*.py", "app.py"]
 
 - Never mutate `st.session_state` DataFrames in-place; always `.copy()` before transformation.
 - SHAP computation must not block on the full test set. Use misclassified rows only.
-- KernelExplainer is prohibited for interactive use — use TreeExplainer (RF/XGB) or occlusion (MLP).
+- KernelExplainer is prohibited for interactive use - use TreeExplainer (RF/XGB) or occlusion (MLP).
 - LLM prompts must be built from pre-formatted helper methods, not inline f-strings in handler code.
 - Matplotlib figures must be closed with `plt.close(fig)` immediately after `st.pyplot()`.
 - `pd.DataFrame.iterrows()` is acceptable only for small frames (< 200 rows); use vectorised ops otherwise.

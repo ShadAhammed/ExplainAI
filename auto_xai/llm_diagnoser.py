@@ -1,4 +1,4 @@
-"""Qwen 3.5 (via Ollama) — ML diagnostic engineer prompt for hyperparameter tuning."""
+"""Qwen 3.5 (via Ollama) - ML diagnostic engineer prompt for hyperparameter tuning."""
 
 from __future__ import annotations
 
@@ -277,7 +277,7 @@ class LLMDiagnoser:
             ) from exc
 
     # ------------------------------------------------------------------
-    # Response parsing — matches the enforced output format
+    # Response parsing - matches the enforced output format
     # ------------------------------------------------------------------
 
     @staticmethod
